@@ -87,6 +87,13 @@ class Acm300(SihasEntity, ClimateEntity):
     def __init__(self, runtime: SihasRuntime) -> None:
         super().__init__(runtime, entity_key='climate')
 
+    async def async_turn_on(self) -> None:
+        """Turn on in the device's last mode; Home Assistant's default would select heating."""
+        await self.runtime.commands.async_execute("power", True)
+
+    async def async_turn_off(self) -> None:
+        await self.runtime.commands.async_execute("power", False)
+
     async def async_set_hvac_mode(self, hvac_mode: HVACMode):
         await self.runtime.commands.async_execute("mode", hvac_mode)
 
@@ -101,7 +108,7 @@ class Acm300(SihasEntity, ClimateEntity):
 
     def _project_state(self) -> None:
         state = self.coordinator.data.state
-        self._attr_hvac_mode = HVACMode(state.mode)
+        self._attr_hvac_mode = HVACMode(state.mode) if state.mode is not None else None
         self._attr_swing_mode = state.swing
         self._attr_fan_mode = state.fan
         if state.current_temperature is not None:

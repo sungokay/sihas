@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_FLOOR
 from functools import partial
 
-from .definition import CommandExecution, DeviceDefinition, Feature, register_writes
+from .definition import CommandExecution, CommandPolicy, DeviceDefinition, Feature, IntentSelector
 
 REG_ON_OFF = 0
 REG_SET_POINT = 1
@@ -20,15 +20,18 @@ MODES = ("cool", "dry", "fan_only", "auto", "heat")
 SWING_MODES = ("off", "vertical", "horizontal", "both")
 FAN_MODES = ("low", "medium", "high", "auto")
 REMOTE_BUTTONS = 20
+# Each register write sends one infrared command; the next one must not overlap it.
+WRITE_SETTLE_SECONDS = 0.5
 
 
 @dataclass(frozen=True)
 class AcmState:
-    mode: str
+    # None is a register value without a known meaning.
+    mode: str | None
     target_temperature: int
     current_temperature: float | None
-    fan: str
-    swing: str
+    fan: str | None
+    swing: str | None
     vibration: bool
     remote_buttons: tuple[int, ...]
 
@@ -42,11 +45,15 @@ def remote_buttons(registers: Sequence[int]) -> tuple[int, ...]:
     return tuple(index for index in range(REMOTE_BUTTONS) if mask & (1 << index))
 
 
+def _choice(options: tuple[str, ...], value: int) -> str | None:
+    return options[value] if value < len(options) else None
+
+
 def decode(registers: Sequence[int], config: int) -> AcmState:
     return AcmState(
-        "off" if registers[REG_ON_OFF] == 0 else MODES[registers[REG_MODE]],
+        "off" if registers[REG_ON_OFF] == 0 else _choice(MODES, registers[REG_MODE]),
         registers[REG_SET_POINT], registers[REG_AC_TEMP] / 10 if config >= 1 else None,
-        FAN_MODES[registers[REG_FAN]], SWING_MODES[registers[REG_SWING]],
+        _choice(FAN_MODES, registers[REG_FAN]), _choice(SWING_MODES, registers[REG_SWING]),
         vibration(registers), remote_buttons(registers),
     )
 
@@ -84,16 +91,28 @@ def remote_command(index: int) -> tuple[int, int]:
     return REG_EXEC_UCR, index
 
 
+async def _write_settled(intent: tuple[int, int], execution: CommandExecution) -> None:
+    """One write, then the settle wait inside the transaction, so no later command overlaps it."""
+    await execution.write(intent)
+    await execution.wait(WRITE_SETTLE_SECONDS)
+
+
+def _settled_write(select: IntentSelector) -> CommandPolicy:
+    async def execute(snapshot, value, execution: CommandExecution) -> None:
+        for intent in select(snapshot, value):
+            await _write_settled(intent, execution)
+    return execute
+
+
 async def async_mode_transition(previous_mode: str | None, mode: str, execution: CommandExecution) -> None:
-    """Preserve the verified ACM off/mode/power sequencing and its 0.5s settle wait."""
+    """Preserve the verified ACM off/mode/power sequencing with its settle waits."""
     if mode == "off":
-        await execution.write(power_command(False))
+        await _write_settled(power_command(False), execution)
         return
     if previous_mode != mode:
-        await execution.write(mode_command(mode))
-        await execution.wait(0.5)
+        await _write_settled(mode_command(mode), execution)
     if previous_mode == "off":
-        await execution.write(power_command(True))
+        await _write_settled(power_command(True), execution)
 
 
 async def _mode_policy(snapshot, mode: str, execution: CommandExecution) -> None:
@@ -101,12 +120,13 @@ async def _mode_policy(snapshot, mode: str, execution: CommandExecution) -> None
 
 
 def definition(config: int) -> DeviceDefinition:
-    """Mode sequencing from the transaction-start mode; every other command is one register write without refresh."""
+    """Mode sequencing from the transaction-start mode; every other command is one settled register write without refresh."""
     return DeviceDefinition(decode=partial(decode, config=config), features={
         "mode": Feature(read_supported=True, command=_mode_policy),
-        "temperature": Feature(read_supported=True, command=register_writes(lambda snapshot, value: (temperature_command(value),))),
-        "fan": Feature(read_supported=True, command=register_writes(lambda snapshot, value: (fan_command(value),))),
-        "swing": Feature(read_supported=True, command=register_writes(lambda snapshot, value: (swing_command(value),))),
-        **{f"remote_{index}": Feature(command=register_writes(lambda snapshot, value, index=index: (remote_command(index),)))
+        "power": Feature(read_supported=True, command=_settled_write(lambda snapshot, value: (power_command(value),))),
+        "temperature": Feature(read_supported=True, command=_settled_write(lambda snapshot, value: (temperature_command(value),))),
+        "fan": Feature(read_supported=True, command=_settled_write(lambda snapshot, value: (fan_command(value),))),
+        "swing": Feature(read_supported=True, command=_settled_write(lambda snapshot, value: (swing_command(value),))),
+        **{f"remote_{index}": Feature(command=_settled_write(lambda snapshot, value, index=index: (remote_command(index),)))
            for index in range(REMOTE_BUTTONS)},
     })

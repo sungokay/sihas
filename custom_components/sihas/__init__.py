@@ -23,6 +23,7 @@ PLATFORMS: list[str] = [
     "select",
     "sensor",
     "switch",
+    "valve",
 ]
 
 

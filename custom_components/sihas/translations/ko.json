@@ -18,18 +18,30 @@
             "unsupported_device": "지원 목록에 없는 장치 타입입니다.",
             "protocol_disabled": "장치 앱에서 Modbus를 활성화하세요.",
             "invalid_response": "장치 응답을 검증할 수 없습니다.",
+            "request_rejected": "장치가 읽기 요청을 거부했습니다. 장치 앱에서 로컬 통신 설정을 확인하세요.",
+            "request_rejected_local_mode": "장치가 읽기 요청을 거부했습니다. 장치 앱의 로컬통신설정(ST/HA)에서 \"네트워크 장애시 맥 변경\"을 켜세요.",
             "invalid_ssid": "SSID는 최대 32바이트까지 입력할 수 있습니다."
         },
         "flow_title": "{type} {mac}",
         "step": {
             "user": {
                 "data": {
+                    "ip": "아이피(고정IP)"
+                },
+                "data_description": {
+                    "ip": "장치의 고정 IP 주소입니다."
+                },
+                "description": "장치의 IP 주소를 입력하세요. 나머지 정보는 가능하면 장치에서 읽어옵니다.\n이 단계를 진행하기 전에 장치에 고정 IP를 부여하십시오.",
+                "title": "새로운 시하스 장치"
+            },
+            "manual": {
+                "data": {
                     "ip": "아이피(고정IP)",
                     "mac": "맥 주소",
                     "type": "장치 타입",
                     "cfg": "컨피그(앱에서 확인)"
                 },
-                "description": "수동으로 장치를 추가합니다.\n이 단계를 진행하기 전에 장치에 고정 IP를 부여하십시오.",
+                "description": "장치 정보를 자동으로 읽지 못했습니다. IP 주소를 확인하고 장치 앱에 표시된 정보를 입력하세요.",
                 "title": "새로운 시하스 장치"
             },
             "confirm": {
@@ -79,13 +91,18 @@
             "current": { "name": "전류" },
             "power_factor": { "name": "역률" },
             "frequency": { "name": "주파수" },
-            "water_status": { "name": "물보충 상태" }
+            "water_status": { "name": "물보충 상태" },
+            "default_lock_time": { "name": "기본 잠금 시간" },
+            "remaining_lock_time": { "name": "남은 잠금 시간" },
+            "battery_level": { "name": "배터리 상태", "state": { "replace": "교체", "low": "부족", "medium": "중간", "full": "충만" } },
+            "open_count": { "name": "밸브 열린 횟수" }
         },
         "binary_sensor": {
             "vibration": { "name": "진동" },
             "problem": { "name": "에러 상태" },
             "connectivity": { "name": "통신 상태" },
-            "burner": { "name": "버너" }
+            "burner": { "name": "버너" },
+            "fire_alarm": { "name": "화재 감지" }
         },
         "number": {
             "temperature_compensation": { "name": "온도 보정" },
@@ -160,6 +177,9 @@
             "log_reset_friday": { "name": "금요일 로그 삭제" },
             "log_reset_saturday": { "name": "토요일 로그 삭제" },
             "log_reset_today": { "name": "오늘 로그 삭제" }
+        },
+        "valve": {
+            "valve": { "name": "가스 밸브" }
         }
     }
 }

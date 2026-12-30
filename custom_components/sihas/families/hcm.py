@@ -46,7 +46,14 @@ class HcmVirtualThermostat(SihasProjection, ClimateEntity):
     async def async_set_temperature(self, **kwargs):
         await self.runtime.commands.async_execute(f"room_{self._number_of_room}_target", cast(float, kwargs.get(ATTR_TEMPERATURE)))
 
+    @property
+    def available(self) -> bool:
+        return super().available and self._number_of_room < len(self.coordinator.data.state)
+
     def _project_state(self):
+        # A room that the device no longer reports stays unavailable until it is reported again.
+        if self._number_of_room >= len(self.coordinator.data.state):
+            return
         state = self.room_state
         # The maximum is the highest encodable target at the published step.
         self._attr_max_temp = hcm_semantics.target_maximum(state.temperature_step)

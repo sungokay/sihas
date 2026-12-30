@@ -24,7 +24,7 @@ class SihasSensorEntityDescription(SensorEntityDescription):
     must never be derived from `device_class`, unit, or any other metadata field here.
     """
 
-    value_handler: Callable[[DeviceState], int | float]
+    value_handler: Callable[[DeviceState], int | float | None]
 
 
 async def async_setup_entry(

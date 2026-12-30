@@ -30,8 +30,7 @@ def _writer(select, *, command_list: bool, reading=None) -> Feature:
 
 def _preset(options: tuple[str, ...]) -> Feature:
     return Feature(read_supported=True, options=options,
-                   command=controls.policy(partial(controls.preset_intents, options=options), command_list=True,
-                                           reading=lambda s: s.preset))
+                   command=controls.policy(partial(controls.preset_intents, options=options), command_list=False))
 
 
 # Writers common to every boiler maker. Only the NR-5S/FR-5 composition is physically qualified.
@@ -42,7 +41,7 @@ _COMMON_FEATURES = {
     "operating_program": _writer(controls.program_intents, command_list=False),
     "room_target_temperature": _writer(controls.room_target_intents, command_list=False),
     "ondol_target_temperature": _writer(controls.ondol_target_intents, command_list=False),
-    "hot_water_level": _writer(controls.hot_water_level_intents, command_list=True, reading=controls.hot_water_level),
+    "hot_water_level": _writer(controls.hot_water_level_intents, command_list=False),
     "backlight": _writer(controls.backlight_intents, command_list=True,
                             reading=lambda s: controls.current_option(controls.BACKLIGHT_OPTIONS, s.settings.backlight.mode)),
     "temperature_compensation": _writer(controls.compensation_intents, command_list=True,

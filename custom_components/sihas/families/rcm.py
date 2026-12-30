@@ -3,5 +3,5 @@ from __future__ import annotations
 
 from .registration import FamilyRegistration
 
-# No decoder, commands, presentation or runtime.
-FAMILY = FamilyRegistration()
+# No decoder, commands, presentation or runtime; manual setup takes entered facts.
+FAMILY = FamilyRegistration(identified_by_address=False)

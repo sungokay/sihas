@@ -7,6 +7,7 @@ from homeassistant.const import ATTR_ATTRIBUTION
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
 from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.typing import Undefined
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import ATTRIBUTION, CONF_IP, CONF_MAC, CONF_TYPE, DOMAIN
@@ -27,16 +28,15 @@ def sihas_device_info(mac: str, device_type: str, name: Optional[str], metadata:
     `metadata` is the runtime's resolved display projection; it supplies only
     manufacturer, model and `sw_version` and never identifiers, connections or name.
     """
-    info = DeviceInfo(
+    # Unknown firmware leaves `sw_version` unset so the registry keeps its stored value.
+    return DeviceInfo(
         identifiers={(DOMAIN, mac)},
         connections={(CONNECTION_NETWORK_MAC, mac)},
         manufacturer=metadata.manufacturer,
         model=metadata.model,
         name=name or device_type,
+        sw_version=metadata.firmware if metadata.firmware is not None else Undefined,
     )
-    if metadata.firmware is not None:
-        info["sw_version"] = metadata.firmware
-    return info
 
 
 def sihas_unique_id(mac: str, entity_key: str) -> str:

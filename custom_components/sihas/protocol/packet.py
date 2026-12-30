@@ -1,7 +1,7 @@
 from typing import Final, List
 
 from .const import ENDIAN
-from ..errors import ModbusNotEnabledError, PacketSizeError
+from ..errors import ModbusNotEnabledError, PacketSizeError, RequestRejectedError
 
 _FUNCTION_CODE_POLL: Final = (0x03).to_bytes(1, ENDIAN)
 _FUNCTION_CODE_COMMAND: Final = (0x06).to_bytes(1, ENDIAN)
@@ -77,12 +77,16 @@ class packet_builder:
         """Apply the existing common response check without inventing echo semantics.
 
         A response must contain its function byte; a disabled-protocol bit rejects
-        it. Register reads additionally require their established full length.
+        it, and so does the request rejection bit 0x80 (checked after the
+        disabled-protocol bit). Register reads additionally require their
+        established full length.
         """
         if len(p) <= POS_FUNCTION_CODE:
             raise PacketSizeError(expect=POS_FUNCTION_CODE + 1, actual=len(p))
         if p[POS_FUNCTION_CODE] & 0x08:
             raise ModbusNotEnabledError(device)
+        if p[POS_FUNCTION_CODE] & 0x80:
+            raise RequestRejectedError(p[POS_FUNCTION_CODE])
 
     @staticmethod
     def extract_registers(p: bytes) -> List[int]:
@@ -92,6 +96,9 @@ class packet_builder:
             ModbusNotEnabledError
                 Raise when dose not enabled modbus feature.
                 Should capture this exception and rethrow with IP addr.
+
+            RequestRejectedError
+                Raise when the device rejects the read (function byte bit 0x80).
 
             PacketSizeError
                 Raise when packet length dose not match.

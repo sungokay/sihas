@@ -42,7 +42,8 @@ class SdmVirtualLight(SihasProjection, LightEntity):
     def _project_state(self):
         state = self.coordinator.data.state[self._number_of_switch]
         self._attr_is_on = bool(state.power)
-        self._attr_brightness = normalize(sdm.DIMMER_LEVEL_RANGE, (0, 255), state.level)
+        # Home Assistant brightness is 1..255 while on and absent while off.
+        self._attr_brightness = min(255, max(1, normalize(sdm.DIMMER_LEVEL_RANGE, (0, 255), state.level))) if state.level else None
 
     async def async_turn_on(self, **kwargs):
         level = normalize((0, 255), sdm.DIMMER_LEVEL_RANGE, kwargs[ATTR_BRIGHTNESS]) if ATTR_BRIGHTNESS in kwargs else None

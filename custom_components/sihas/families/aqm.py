@@ -193,6 +193,9 @@ FAMILY = FamilyRegistration(
     poll_interval=timedelta(seconds=10),
     diagnostics=decode_diagnostics,
     sensitive=SENSITIVE_FIELDS,
+    # The device rejects local reads while its local communication (ST/HA) mode has the dynamic MAC option turned off.
+    rejected_read_hint="In the device app, turn on \"네트워크 장애시 맥 변경\" under local communication (ST/HA)",
+    rejected_read_error="request_rejected_local_mode",
     entities={
         Platform.BUTTON: lambda runtime: [AqmAction(runtime, key) for key in ACTION_INTENTS
                                           if definition_can_write(runtime.coordinator.data, key)],

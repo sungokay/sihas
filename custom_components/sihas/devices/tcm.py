@@ -20,13 +20,16 @@ class RunMode(IntEnum):
 @dataclass(frozen=True)
 class TcmState:
     powered: bool
-    mode: RunMode
+    # None is a run-mode value without a known meaning.
+    mode: RunMode | None
     current_temperature: float
     target_temperature: float
 
 
 def decode(registers: Sequence[int]) -> TcmState:
-    return TcmState(registers[POWER] != 0, RunMode(registers[RUN_MODE]), registers[CURRENT] / 10, registers[TARGET] / 10)
+    run_mode = registers[RUN_MODE]
+    mode = RunMode(run_mode) if run_mode in (RunMode.HEATING, RunMode.COOLING) else None
+    return TcmState(registers[POWER] != 0, mode, registers[CURRENT] / 10, registers[TARGET] / 10)
 
 
 def power_command(powered: bool) -> tuple[int, int]:
@@ -65,5 +68,6 @@ async def _mode_policy(snapshot, mode: str, execution: CommandExecution) -> None
 
 DEFINITION = DeviceDefinition(decode=decode, features={
     "mode": Feature(read_supported=True, command=_mode_policy),
+    "power": Feature(read_supported=True, command=register_writes(lambda snapshot, value: (power_command(value),))),
     "temperature": Feature(read_supported=True, command=register_writes(lambda snapshot, value: (temperature_command(value),))),
 })

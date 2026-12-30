@@ -42,6 +42,7 @@ SUPPORT_DEVICE: Final[List[str]] = [
     "AQM",
     "BCM",
     "CCM",
+    "GCM",
     "HCM",
     "HVM",
     "PMM",

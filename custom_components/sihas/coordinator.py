@@ -10,7 +10,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .client import SihasClient
 from .devices.definition import DefinitionResolver
 from .devices.state import DeviceSnapshot
-from .errors import ModbusNotEnabledError, PacketSizeError
+from .errors import ModbusNotEnabledError, PacketSizeError, RequestRejectedError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,7 +34,9 @@ class SihasCoordinator(DataUpdateCoordinator[DeviceSnapshot]):
     A transient communication failure (`OSError`, including timeouts, or
     `PacketSizeError`) keeps the last publication available until
     `POLL_FAILURE_THRESHOLD` consecutive logical polls have failed. Any other
-    refresh failure ends availability immediately. The failed refresh itself is
+    refresh failure, including a device rejection of the read, ends availability
+    immediately; a rejection's failure message carries the optional family
+    `rejected_read_hint`. The failed refresh itself is
     still reported as an unsuccessful update. Command outcomes never change it;
     only the result of an actual poll does. A refresh without a previous
     successful publication is never available.
@@ -49,6 +51,7 @@ class SihasCoordinator(DataUpdateCoordinator[DeviceSnapshot]):
         update_interval: timedelta,
         *,
         first_refresh_retry: int = 3,
+        rejected_read_hint: str | None = None,
     ) -> None:
         super().__init__(
             hass, _LOGGER, config_entry=entry, name=f"sihas {entry.unique_id}" if entry else "sihas validation", update_interval=update_interval,
@@ -62,6 +65,7 @@ class SihasCoordinator(DataUpdateCoordinator[DeviceSnapshot]):
         self._consecutive_poll_failures = 0
         self._transient_poll_failure = False
         self._previous_update_success = True
+        self._rejected_read_hint = rejected_read_hint
 
     @property
     def communication_available(self) -> bool:
@@ -79,6 +83,9 @@ class SihasCoordinator(DataUpdateCoordinator[DeviceSnapshot]):
         except (OSError, PacketSizeError) as err:
             self._transient_poll_failure = True
             raise UpdateFailed(f"Cannot refresh SiHAS device: {err}") from err
+        except RequestRejectedError as err:
+            hint = f". {self._rejected_read_hint}" if self._rejected_read_hint else ""
+            raise UpdateFailed(f"Cannot refresh SiHAS device: {err}{hint}") from err
         except (ModbusNotEnabledError, IndexError, KeyError, ValueError) as err:
             raise UpdateFailed(f"Cannot refresh SiHAS device: {err}") from err
         _LOGGER.debug("Poll snapshot coordinator=%s registers=%s", self.name, registers)

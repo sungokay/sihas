@@ -16,7 +16,7 @@ from .families import FAMILIES
 from .devices.sensitive import SensitiveField
 from .diagnostics_export import DiagnosticExport
 from .entity import SihasProjection
-from .errors import ModbusNotEnabledError, PacketSizeError
+from .errors import ModbusNotEnabledError, PacketSizeError, RequestRejectedError
 from .runtime import SihasConfigEntry
 from .trace import ExchangeTrace
 from .config_facts import firmware_provenance
@@ -116,7 +116,7 @@ async def _async_collect(hass: HomeAssistant, entry: SihasConfigEntry,
         trace = ExchangeTrace()
         try:
             registers = await runtime.commands.async_diagnostic_read(trace)
-        except (PacketSizeError, ModbusNotEnabledError):
+        except (PacketSizeError, ModbusNotEnabledError, RequestRejectedError):
             capture["outcome"] = "packet_failed"
             result["errors"].append({"stage": "packet", "description": "Existing response validation/extraction rejected the response"})
         except (TimeoutError, OSError):

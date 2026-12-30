@@ -23,20 +23,16 @@ def as_killo_watt(watt: int) -> float:
     return watt / 1000
 
 
-def this_month_value_handler(registers: Sequence[int]) -> float:
-    try:
-        mag = PMM_MAG_TABLE[registers[31]]
-        return as_killo_watt(registers[10] * mag + registers[16])
-    except IndexError as e:
-        raise ValueError("PMM-300 monthly energy multiplier could not be interpreted.") from e
+def this_month_value_handler(registers: Sequence[int]) -> float | None:
+    """This month in kWh; None when R31 selects no known multiplier."""
+    mag = PMM_MAG_TABLE.get(registers[31])
+    return None if mag is None else as_killo_watt(registers[10] * mag + registers[16])
 
 
-def last_month_value_handler(registers: Sequence[int]) -> float:
-    try:
-        mag = PMM_MAG_TABLE[registers[31]]
-        return as_killo_watt(registers[11] * mag)
-    except IndexError as e:
-        raise ValueError("PMM-300 monthly energy multiplier could not be interpreted.") from e
+def last_month_value_handler(registers: Sequence[int]) -> float | None:
+    """Last month in kWh; None when R31 selects no known multiplier."""
+    mag = PMM_MAG_TABLE.get(registers[31])
+    return None if mag is None else as_killo_watt(registers[11] * mag)
 
 
 def pmm_power(r: Sequence[int]) -> int:
@@ -70,10 +66,10 @@ def pmm_frequency(r: Sequence[int]) -> float:
 @dataclass(frozen=True)
 class PmmState:
     power: int
-    this_month_energy: float
+    this_month_energy: float | None
     this_day_energy: float
     total_energy: float
-    last_month_energy: float
+    last_month_energy: float | None
     voltage: float
     current: float
     power_factor: float

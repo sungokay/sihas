@@ -39,7 +39,7 @@ The ownership table below records the current implementation; no removed or supe
 | HCM, HVM, HQM | Packed multi-room summary concepts | Similar / cross-review | HQM uses R23-based words (seven rooms, R23..R29), R16 count, fixed 0.5 scale and separate standalone behavior; it applies the same seven-room and six-bit target bounds. Shared masks do not make the complete layout/units equivalent. Keep local records/bit helpers and review the affected surface in each family. |
 | STM, SBM, SQM | Current per-channel switch compatibility path | Verified common contract | Existing routing and regressions use config as channel count, raw==1 state and channel-index register with 0/1 command. Three local implementations preserve that bounded contract; it does not qualify additional physical states/models. |
 | AQM, PMM | Environmental measurement vs. power metering | Independent / no shared contract | Environmental measurements/metadata and power metering use independent registers, units and state; no semantic equivalence should be inferred between them. |
-| CCM, RBM, STM, SBM, SQM, SDM | Outlet / cover / switch / dimmer command semantics | Independent / no shared contract | Outlet, cover, switch and dimmer semantics differ across these families. Only the explicit STM/SBM/SQM row above establishes a common current contract; the others remain fully independent. |
+| CCM, GCM, RBM, STM, SBM, SQM, SDM | Outlet / gas valve / cover / switch / dimmer command semantics | Independent / no shared contract | Outlet, gas valve, cover, switch and dimmer semantics differ across these families. Only the explicit STM/SBM/SQM row above establishes a common current contract; the others remain fully independent. |
 | ACM, BCM, HCM, HVM, HQM, TCM | Off-step climate target quantization policy | Similar / cross-review (policy only) | Each writer rounds an off-step request to the nearest step of its own grid, an exact midpoint selecting the higher temperature, through a short local Decimal helper. Grids and encodings stay family-owned: ACM/BCM 1.0 C; HCM/HVM the R59-selected 1.0 or 0.5 C room step; HQM rooms 0.5 C; HQM standalone and TCM 0.1 C. On-step values encode exactly. Review the other copies when this policy changes; it establishes no shared register semantics. |
 | HCM, HVM, HQM | Heating semantics beyond the documented room/summary rows | Independent / no shared contract | Only the explicitly bounded common/cross-review rows above apply to these families; no further equivalence should be inferred beyond them. |
 | HVM, BCM | Toggle/setting control policy (enable-bit toggles, ordered limit ranges, setting selects/numbers) | Verified common contract (policy only) | Both families apply the shared rules of `controls.py` (`StoredToggle`, `NumberRange`, ordered limit ranges) and the shared HA control entities. Each family keeps its own register addresses, masks, options, ranges, qualification gate and stored-entry existence rule (HVM periodic banks: a valid 0/0 exists; HVM/BCM general slots and BCM interval: a non-enable bit is required); a policy change reviews both consumers. |
@@ -57,6 +57,7 @@ Paths are relative to this directory. Packages contain multiple meaningful seman
 | AQM | aqm/: state.py, metadata.py, actions.py, controls.py (setting command selection and policies), link_toggle.py (toggle-only link transaction), definition.py, link.py, settings.py, trend.py, version.py, diagnostics.py |
 | BCM | bcm/: state.py (published projection), definition.py (setup preparation and controller-gated composition), controls.py (command selection and policies), settings.py, schedule.py, diagnostics.py (capture-time interpretation), metadata.py (device-information display from decoded identity) |
 | CCM | ccm.py |
+| GCM | gcm.py (read-only state; close is the only command) |
 | RBM | rbm.py |
 | STM | stm.py with local switch callables |
 | SBM | sbm.py with local switch callables |
@@ -84,14 +85,15 @@ family module imports another family's semantic module.
 Family-specific command sequencing, value selection and per-family command routing are owned by the family module, not by the shared
 runtime. `commands.py` (the ConfigEntry's command transaction owner) is limited to transaction admission/serialization, quiesce/resume/shutdown
 lifecycle, cancellation-safe I/O draining, invoking the physical writes/waits a family policy requests, coordinator refresh, and generic execution
-of whichever device-owned policy the published definition selects. For example: ACM/TCM own their own mode/power sequencing; CCM owns its
+of whichever device-owned policy the published definition selects. For example: ACM/TCM own their own mode/power sequencing, and
+every ACM write is followed by a settle wait inside its transaction because each one sends an infrared command; CCM owns its
 single-attempt/failure-propagation policy; SDM owns its on-command-versus-explicit-level selection; HCM/HVM/HQM own their own `room_<n>_*` room
 intent; STM/SBM/SQM own their own `channel_<n>` switch intent. Simple single-register commands use `definition.register_writes`.
 HVM extension HA projections submit feature keys and semantic values through `async_execute`; the published definition selects a family policy.
 HVM owns schedule-pair grouping and companion preservation, requests `multi_control`, and refreshes only on success.
 Room power/target are `room_<n>_power` / `room_<n>_target` features: one packed-summary register write (`summary`), then one refresh.
 BCM controls are definition feature policies (`bcm/controls.py`): each selects intents from the transaction-start publication.
-The definition selects ordered register writes for power/targets/program or the manufacturer command-list operation for extensions.
+The definition selects ordered register writes for power/targets/program/preset/hot-water level or the manufacturer command-list operation for extensions.
 BCM and AQM settings stop on final mutation failure and request refresh on success or failure before propagating it.
 These reconciliation differences remain family-owned. `write` and `multi_control` identify semantic operations; client/protocol owns their
 current FC06/FC25 wire realization. No effect is inferred from pair count and no effect falls back to another.
@@ -107,7 +109,9 @@ applied by the common export path. Their similar JSON shape establishes no share
 
 ## HA climate/heating platform routing
 
-`climate.py::async_setup_entry()` performs family routing with separate HCM, HVM and HQM branches, then ACM, BCM and TCM. HCM owns
+`climate.py::async_setup_entry()` adds the climate entities that the family registration builds from the current publication. After each later
+publication it adds the ones that are new, such as an added room. A room entity (HCM, HVM, HQM) or HQM standalone thermostat that the device no
+longer reports becomes unavailable and recovers under the same identity when it is reported again. HCM owns
 `Hcm300`/`HcmVirtualThermostat`; HVM owns `Hvm300`/`HvmVirtualThermostat`; HQM owns `Hqm300`/`HqmVirtualThermostat`/`HqmStandaloneThermostat`.
 Virtual thermostat classes directly inherit the family-neutral HA projection boundary and `ClimateEntity`, never a sibling-family thermostat.
 Entity groups do not select sibling families; short local projection copies preserve each family's own state, identity, services and packet

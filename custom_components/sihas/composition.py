@@ -51,13 +51,17 @@ class SihasComposition:
         self.transport_factory = transport_factory
         self.discovery = discovery if discovery is not None else UdpDiscoveryTransport()
 
-    async def async_identify(self, ip: str, expected_mac: str, *, attempts: int = 10) -> SihasDeviceConfig | None:
+    async def async_identify(self, ip: str, expected_mac: str | None, *, attempts: int = 10) -> SihasDeviceConfig | None:
+        """Facts reported by the device at `ip`, or None without a reply.
+
+        `expected_mac` is the identity already known for that address; None accepts any device.
+        """
         response = await self.hass.async_add_executor_job(partial(self.discovery.scan, packet_builder.scan(), ip, attempts=attempts))
         if response is None:
             return None
         facts = parse_scan_message(response)
         # Preserve discovery's identity rejection before the accepted-type check.
-        if canonical_mac(facts[CONF_MAC]) != canonical_mac(expected_mac):
+        if expected_mac is not None and canonical_mac(facts[CONF_MAC]) != canonical_mac(expected_mac):
             raise DeviceIdentityMismatch
         return replace(device_config(facts), firmware_source="textual_scan", firmware_observed_at=datetime.now(UTC).isoformat())
 
@@ -121,7 +125,7 @@ class SihasComposition:
         client = SihasClient(self.hass, self.transport_factory(device.ip))
         binding = family.prepare(device.config, device.firmware)
         coordinator = SihasCoordinator(self.hass, entry, client, binding.resolve, family.poll_interval,
-                                       first_refresh_retry=family.first_refresh_retry)
+                                       first_refresh_retry=family.first_refresh_retry, rejected_read_hint=family.rejected_read_hint)
         identification = DeviceIdentification.of(observation, "scan") if observation is not None else DeviceIdentification.of(device, "config")
         return SihasRuntime(client, device, coordinator, binding, identification, family.entities)
 

@@ -18,18 +18,30 @@
             "unsupported_device": "Device type is not in the accepted list.",
             "protocol_disabled": "Enable Modbus in the device app.",
             "invalid_response": "The device response could not be validated.",
+            "request_rejected": "The device rejected the read request. Check the device's local communication settings in the device app.",
+            "request_rejected_local_mode": "The device rejected the read request. In the device app, turn on \"네트워크 장애시 맥 변경\" under local communication (ST/HA).",
             "invalid_ssid": "The SSID must be at most 32 bytes."
         },
         "flow_title": "{type} {mac}",
         "step": {
             "user": {
                 "data": {
+                    "ip": "IP"
+                },
+                "data_description": {
+                    "ip": "Static IP address of the device."
+                },
+                "description": "Enter the device address. The other details are read from the device when possible.\nSet a static IP on the device before the next step.",
+                "title": "Add SiHAS Device"
+            },
+            "manual": {
+                "data": {
                     "ip": "IP",
                     "mac": "MAC",
                     "type": "Type",
                     "cfg": "Config"
                 },
-                "description": "Manually setting-up device.\nSet static IP to device before next step.",
+                "description": "The device details could not be read automatically. Check the IP address and enter the details shown in the device app.",
                 "title": "Add SiHAS Device"
             },
             "confirm": {
@@ -79,13 +91,18 @@
             "current": { "name": "Current" },
             "power_factor": { "name": "Power factor" },
             "frequency": { "name": "Frequency" },
-            "water_status": { "name": "Water status" }
+            "water_status": { "name": "Water status" },
+            "default_lock_time": { "name": "Default lock time" },
+            "remaining_lock_time": { "name": "Remaining lock time" },
+            "battery_level": { "name": "Battery level", "state": { "replace": "Replace", "low": "Low", "medium": "Medium", "full": "Full" } },
+            "open_count": { "name": "Valve open count" }
         },
         "binary_sensor": {
             "vibration": { "name": "Vibration" },
             "problem": { "name": "Problem" },
             "connectivity": { "name": "Connectivity" },
-            "burner": { "name": "Burner" }
+            "burner": { "name": "Burner" },
+            "fire_alarm": { "name": "Fire alarm" }
         },
         "number": {
             "temperature_compensation": { "name": "Temperature compensation" },
@@ -160,6 +177,9 @@
             "log_reset_friday": { "name": "Delete Friday logs" },
             "log_reset_saturday": { "name": "Delete Saturday logs" },
             "log_reset_today": { "name": "Delete today’s logs" }
+        },
+        "valve": {
+            "valve": { "name": "Gas valve" }
         }
     }
 }

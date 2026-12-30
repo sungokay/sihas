@@ -24,6 +24,10 @@ class FamilyRegistration:
     `prepare` binds the family semantics from configured CFG and firmware; an accepted
     identifier without evidenced semantics has none and gets no runtime. `entities`
     maps each HA platform the family uses to its presentation factory.
+    `rejected_read_hint` is user guidance appended to the failure message when the
+    device rejects a read, and `rejected_read_error` is the config-flow error key
+    shown for that rejection. `identified_by_address` states that manual setup may take the
+    device facts from an identification reply, so it needs only the IP.
     """
 
     prepare: Callable[[int, str | None], DeviceBinding] | None = None
@@ -32,3 +36,6 @@ class FamilyRegistration:
     diagnostics: Interpreter | None = None
     sensitive: tuple[SensitiveField, ...] = ()
     entities: Mapping[Platform, EntityFactory] = field(default_factory=dict)
+    rejected_read_hint: str | None = None
+    rejected_read_error: str = "request_rejected"
+    identified_by_address: bool = True

@@ -54,7 +54,14 @@ class HqmVirtualThermostat(SihasProjection, ClimateEntity):
     async def async_set_temperature(self, **kwargs):
         await self.runtime.commands.async_execute(f"room_{self._number_of_room}_target", cast(float, kwargs.get(ATTR_TEMPERATURE)))
 
+    @property
+    def available(self) -> bool:
+        return super().available and self._number_of_room < len(self.coordinator.data.state.rooms)
+
     def _project_state(self):
+        # A room that the device no longer reports stays unavailable until it is reported again.
+        if self._number_of_room >= len(self.coordinator.data.state.rooms):
+            return
         state = self.room_state
         # The maximum is the highest encodable target at the published step.
         self._attr_max_temp = hqm_semantics.target_maximum(state.temperature_step)
@@ -86,8 +93,14 @@ class HqmStandaloneThermostat(SihasProjection, ClimateEntity):
     async def async_set_temperature(self, **kwargs):
         await self.runtime.commands.async_execute("temperature", cast(float, kwargs.get(ATTR_TEMPERATURE)))
 
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data.state.standalone is not None
+
     def _project_state(self):
         state = self.coordinator.data.state.standalone
+        if state is None:  # The device now works as a multi-room master.
+            return
         self._attr_hvac_mode = HVACMode.HEAT if state.powered else HVACMode.OFF
         self._attr_native_current_temperature = state.current_temperature
         self._attr_native_target_temperature = state.target_temperature

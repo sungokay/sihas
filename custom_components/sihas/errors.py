@@ -19,6 +19,16 @@ class ResponsePidMismatchError(Exception):
         return f"no acknowledgement matched the request PID in {self._attempts} attempts"
 
 
+class RequestRejectedError(Exception):
+    """The device answered with the request rejection marker (function byte bit 0x80)."""
+
+    def __init__(self, function: int) -> None:
+        self.function = function
+
+    def __str__(self) -> str:
+        return f"device rejected the request (function {self.function:#04x})"
+
+
 class ModbusNotEnabledError(Exception):
     """Modbus not enabled"""
 
